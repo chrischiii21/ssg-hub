@@ -1,0 +1,90 @@
+{
+  "advisers": [
+    { "name": "Prof. Maria Santos", "role": "Adviser", "image": "https://i.pravatar.cc/150?u=adviser1" },
+    { "name": "Dr. Ricardo Gomez", "role": "Asst. Adviser", "image": "https://i.pravatar.cc/150?u=adviser2" }
+  ],
+  "executives": [
+    { "role": "President", "name": "Juan Dela Cruz", "focus": "Executive Leadership", "image": "https://i.pravatar.cc/150?u=pres" },
+    { "role": "Executive Secretary", "name": "Elena Reyes", "focus": "Administration", "image": "https://i.pravatar.cc/150?u=execsec" },
+    { "role": "Deputy Executive Secretary", "name": "Marco Polo", "focus": "Operational Support", "image": "https://i.pravatar.cc/150?u=depsec" },
+    { "role": "Press Secretary", "name": "Sarah Jane", "focus": "Public Relations", "image": "https://i.pravatar.cc/150?u=press" },
+    { "role": "Deputy Press Secretary", "name": "Kevin Lee", "focus": "Media Support", "image": "https://i.pravatar.cc/150?u=deppress" },
+    { "role": "Exec. Secretary of Finance", "name": "Liza Soberano", "focus": "Budgeting", "image": "https://i.pravatar.cc/150?u=fin" },
+    { "role": "Deputy Secretary of Finance", "name": "Enrique Gil", "focus": "Collections", "image": "https://i.pravatar.cc/150?u=depfin" },
+    { "role": "Secretary on Audit", "name": "Bea Alonzo", "focus": "Financial Verification", "image": "https://i.pravatar.cc/150?u=audit" },
+    { "role": "Mass Media Director", "name": "John Lloyd", "focus": "Content Strategy", "image": "https://i.pravatar.cc/150?u=media" }
+  ],
+  "legislatives": {
+    "senators": [
+      { "college": "COED", "role": "COED Senator", "name": "Senator A", "image": "https://i.pravatar.cc/150?u=sen1" },
+      { "college": "CAS", "role": "CAS Senator", "name": "Senator B", "image": "https://i.pravatar.cc/150?u=sen2" },
+      { "college": "CHMT", "role": "CHMT Senator", "name": "Senator C", "image": "https://i.pravatar.cc/150?u=sen3" },
+      { "college": "CAFE", "role": "CAFE Senator", "name": "Senator D", "image": "https://i.pravatar.cc/150?u=sen4" },
+      { "college": "COTE", "role": "COTE Senator", "name": "Senator E", "image": "https://i.pravatar.cc/150?u=sen5" }
+    ],
+    "hrs": [
+      { "program": "BEED", "name": "HR 1", "image": "https://i.pravatar.cc/150?u=hr1" }, { "program": "BTLED", "name": "HR 2", "image": "https://i.pravatar.cc/150?u=hr2" },
+      { "program": "BSED-Math", "name": "HR 3", "image": "https://i.pravatar.cc/150?u=hr3" }, { "program": "BSED-English", "name": "HR 4", "image": "https://i.pravatar.cc/150?u=hr4" },
+      { "program": "BAEL", "name": "HR 5", "image": "https://i.pravatar.cc/150?u=hr5" }, { "program": "BALIT", "name": "HR 6", "image": "https://i.pravatar.cc/150?u=hr6" },
+      { "program": "BSP", "name": "HR 7", "image": "https://i.pravatar.cc/150?u=hr7" }, { "program": "BSTM", "name": "HR 8", "image": "https://i.pravatar.cc/150?u=hr8" },
+      { "program": "BSHM", "name": "HR 9", "image": "https://i.pravatar.cc/150?u=hr9" }, { "program": "BSA", "name": "HR 10", "image": "https://i.pravatar.cc/150?u=hr10" },
+      { "program": "BSF", "name": "HR 11", "image": "https://i.pravatar.cc/150?u=hr11" }, { "program": "BSES", "name": "HR 12", "image": "https://i.pravatar.cc/150?u=hr12" },
+      { "program": "BSIT", "name": "HR 13", "image": "https://i.pravatar.cc/150?u=hr13" }, { "program": "BIT-AT", "name": "HR 14", "image": "https://i.pravatar.cc/150?u=hr14" },
+      { "program": "BIT-DT", "name": "HR 15", "image": "https://i.pravatar.cc/150?u=hr15" }, { "program": "BIT-CT", "name": "HR 16", "image": "https://i.pravatar.cc/150?u=hr16" },
+      { "program": "BIT-GT", "name": "HR 17", "image": "https://i.pravatar.cc/150?u=hr17" }, { "program": "BIT-ET", "name": "HR 18", "image": "https://i.pravatar.cc/150?u=hr18" }
+    ]
+  },
+  "committees": [
+    {
+      "name": "Graphics Committee",
+      "members": [
+        { "name": "Graphic Officer 1", "image": "https://i.pravatar.cc/150?u=g1" },
+        { "name": "Graphic Officer 2", "image": "https://i.pravatar.cc/150?u=g2" }
+      ]
+    },
+    {
+      "name": "Documentation Office",
+      "members": [
+        { "name": "Docu Officer 1", "image": "https://i.pravatar.cc/150?u=d1" },
+        { "name": "Docu Officer 2", "image": "https://i.pravatar.cc/150?u=d2" }
+      ]
+    },
+    {
+      "name": "Technical Office",
+      "members": [
+        { "name": "Technical Lead", "image": "https://i.pravatar.cc/150?u=t1" }
+      ]
+    },
+    {
+      "name": "Events & Planning",
+      "members": [
+        { "name": "Events Lead", "image": "https://i.pravatar.cc/150?u=e1" }
+      ]
+    },
+    {
+      "name": "Design Office",
+      "members": [
+        { "name": "Design Lead", "image": "https://i.pravatar.cc/150?u=des1" }
+      ]
+    },
+    {
+      "name": "Logistics Committee",
+      "members": [
+        { "name": "Logistics Officer 1", "image": "https://i.pravatar.cc/150?u=l1" },
+        { "name": "Logistics Officer 2", "image": "https://i.pravatar.cc/150?u=l2" },
+        { "name": "Logistics Officer 3", "image": "https://i.pravatar.cc/150?u=l3" },
+        { "name": "Logistics Officer 4", "image": "https://i.pravatar.cc/150?u=l4" },
+        { "name": "Logistics Officer 5", "image": "https://i.pravatar.cc/150?u=l5" },
+        { "name": "Logistics Officer 6", "image": "https://i.pravatar.cc/150?u=l6" }
+      ]
+    },
+    {
+      "name": "Linkage Committee",
+      "members": [
+        { "name": "Linkage Officer 1", "image": "https://i.pravatar.cc/150?u=li1" },
+        { "name": "Linkage Officer 2", "image": "https://i.pravatar.cc/150?u=li2" },
+        { "name": "Linkage Officer 3", "image": "https://i.pravatar.cc/150?u=li3" }
+      ]
+    }
+  ]
+}

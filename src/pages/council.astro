@@ -1,0 +1,196 @@
+---
+import Layout from '../layouts/Layout.astro';
+import councilData from '../data/council.json';
+import { Shield, GraduationCap, Users, Briefcase, Camera, Sparkles, Truck } from 'lucide-astro';
+
+const { advisers, executives, legislatives, committees } = councilData;
+
+const productionGroup = committees.filter(c => 
+  ['Graphics Committee', 'Technical Office', 'Documentation Office'].includes(c.name)
+);
+
+const eventsGroup = committees.filter(c => 
+  ['Design Office', 'Events & Planning'].includes(c.name)
+);
+
+const externalGroup = committees.filter(c => 
+  ['Logistics Committee', 'Linkage Committee'].includes(c.name)
+);
+---
+
+<Layout title="The Council">
+  <section class="pt-28 pb-20 relative overflow-hidden">
+    <div class="absolute top-0 right-0 w-1/2 h-full bg-brand-orange/5 blur-[120px] -z-10"></div>
+    
+    <div class="container mx-auto px-4">
+      <!-- Header -->
+      <div class="max-w-3xl mb-12">
+        <h1 class="text-4xl md:text-6xl mb-4 leading-tight">Meet Your <span class="text-brand-orange">Council</span></h1>
+        <p class="text-slate-400 text-base md:text-lg">The dedicated students and advisers working together to serve the Argao campus community.</p>
+      </div>
+
+      <div class="space-y-12">
+        
+        <!-- Row 1: Executives & Advisers -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div class="lg:col-span-8">
+            <h2 class="text-xl font-display font-bold mb-6 flex items-center gap-3">
+              <Briefcase class="w-5 h-5 text-blue-400" />
+              Executive Branch
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {executives.map(exec => (
+                <div class="glass-card p-4 border-white/5 hover:border-brand-orange/30 transition-all group bg-white/5">
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-brand-navy border border-white/10 overflow-hidden shrink-0 group-hover:border-brand-orange/50 transition-all">
+                      <img src={exec.image} alt={exec.name} class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all" />
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-brand-orange font-bold text-[9px] uppercase tracking-wider">{exec.role}</div>
+                      <h3 class="text-sm font-bold text-white truncate">{exec.name}</h3>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          
+          <div class="lg:col-span-4">
+            <h2 class="text-xl font-display font-bold mb-6 flex items-center gap-3">
+              <Shield class="w-5 h-5 text-brand-orange" />
+              Advisory Board
+            </h2>
+            <div class="space-y-4">
+              {advisers.map(adv => (
+                <div class="glass-card p-4 flex items-center gap-4 group bg-white/5 border-white/5 hover:border-brand-orange/30 transition-all">
+                  <div class="w-12 h-12 rounded-xl bg-brand-navy border border-white/10 overflow-hidden shrink-0 group-hover:border-brand-orange/50 transition-all">
+                    <img src={adv.image} alt={adv.name} class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all" />
+                  </div>
+                  <div>
+                    <h3 class="text-sm font-bold text-white">{adv.name}</h3>
+                    <p class="text-brand-orange font-bold text-[10px] uppercase tracking-widest">{adv.role}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Legislative Branch (Full Width) -->
+        <section class="bg-white/[0.02] p-8 rounded-3xl border border-white/5">
+          <h2 class="text-2xl font-display font-bold mb-8 flex items-center gap-3 justify-center">
+            <GraduationCap class="w-6 h-6 text-emerald-400" />
+            Legislative Branch
+          </h2>
+          
+          <div class="space-y-10">
+            <div>
+              <h3 class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-6 text-center">Senatorial Council</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6 max-w-5xl mx-auto">
+                {legislatives.senators.map(senator => (
+                  <div class="text-center group">
+                    <div class="w-20 h-20 bg-emerald-500/10 text-emerald-400 rounded-2xl border border-white/5 overflow-hidden mx-auto mb-3 group-hover:border-emerald-500/50 transition-all shadow-xl">
+                      <img src={senator.image} alt={senator.name} class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500" />
+                    </div>
+                    <div class="font-bold text-white text-sm">{senator.college}</div>
+                    <div class="text-[10px] text-slate-500 uppercase">{senator.name}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div class="pt-8 border-t border-white/5">
+              <h3 class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-6 text-center">Program Representatives (HR)</h3>
+              <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-9 gap-4">
+                {legislatives.hrs.map(hr => (
+                  <div class="p-3 bg-white/5 border border-white/5 rounded-2xl flex flex-col items-center gap-2 hover:bg-white/10 transition-all group">
+                    <div class="w-10 h-10 rounded-xl bg-brand-navy border border-white/10 overflow-hidden shrink-0">
+                      <img src={hr.image} alt={hr.name} class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all" />
+                    </div>
+                    <div class="text-center w-full">
+                      <div class="font-bold text-white text-[10px] truncate">{hr.program}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Row 3: Working Committees (Unified Full Width) -->
+        <section>
+          <div class="flex items-center gap-4 mb-8">
+            <h2 class="text-2xl font-display font-bold flex items-center gap-3">
+              <Users class="w-6 h-6 text-amber-400" />
+              Working Committees
+            </h2>
+            <div class="h-px flex-grow bg-white/5"></div>
+          </div>
+          
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Production Group -->
+            <div class="glass-card p-6 bg-purple-500/5 border-purple-500/10">
+              <h3 class="text-xs font-bold text-purple-400 uppercase tracking-[0.2em] mb-6 flex items-center gap-2">
+                <Camera class="w-4 h-4" /> Production & Media
+              </h3>
+              <div class="grid grid-cols-3 gap-4">
+                {productionGroup.map(committee => (
+                  committee.members.map(member => (
+                    <div class="text-center group">
+                      <div class="w-14 h-14 rounded-2xl bg-brand-navy border border-white/10 overflow-hidden mx-auto mb-2 group-hover:border-purple-500/50 transition-all">
+                        <img src={member.image} alt={member.name} class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500" />
+                      </div>
+                      <div class="text-[9px] text-white font-bold truncate">{member.name.split(' ')[0]}</div>
+                      <div class="text-[7px] text-purple-400/70 font-bold uppercase truncate">{committee.name.split(' ')[0]}</div>
+                    </div>
+                  ))
+                ))}
+              </div>
+            </div>
+
+            <!-- Events Group -->
+            <div class="glass-card p-6 bg-amber-500/5 border-amber-500/10">
+              <h3 class="text-xs font-bold text-amber-400 uppercase tracking-[0.2em] mb-6 flex items-center gap-2">
+                <Sparkles class="w-4 h-4" /> Events & Design
+              </h3>
+              <div class="grid grid-cols-3 gap-4">
+                {eventsGroup.map(committee => (
+                  committee.members.map(member => (
+                    <div class="text-center group">
+                      <div class="w-14 h-14 rounded-2xl bg-brand-navy border border-white/10 overflow-hidden mx-auto mb-2 group-hover:border-amber-500/50 transition-all">
+                        <img src={member.image} alt={member.name} class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500" />
+                      </div>
+                      <div class="text-[9px] text-white font-bold truncate">{member.name.split(' ')[0]}</div>
+                      <div class="text-[7px] text-amber-400/70 font-bold uppercase truncate">{committee.name.split(' ')[0]}</div>
+                    </div>
+                  ))
+                ))}
+              </div>
+            </div>
+
+            <!-- External Group -->
+            <div class="glass-card p-6 bg-blue-500/5 border-blue-500/10">
+              <h3 class="text-xs font-bold text-blue-400 uppercase tracking-[0.2em] mb-6 flex items-center gap-2">
+                <Truck class="w-4 h-4" /> External & Logistics
+              </h3>
+              <div class="grid grid-cols-3 gap-4">
+                {externalGroup.map(committee => (
+                  committee.members.map(member => (
+                    <div class="text-center group">
+                      <div class="w-14 h-14 rounded-2xl bg-brand-navy border border-white/10 overflow-hidden mx-auto mb-2 group-hover:border-blue-500/50 transition-all">
+                        <img src={member.image} alt={member.name} class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500" />
+                      </div>
+                      <div class="text-[9px] text-white font-bold truncate">{member.name.split(' ')[0]}</div>
+                      <div class="text-[7px] text-blue-400/70 font-bold uppercase truncate">{committee.name.split(' ')[0]}</div>
+                    </div>
+                  ))
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </section>
+</Layout>

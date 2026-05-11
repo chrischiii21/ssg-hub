@@ -1,23 +1,95 @@
+---
+import '../styles/global.css';
+
+interface Props {
+	title: string;
+	description?: string;
+}
+
+const { title, description = "The official Supreme Student Government Hub - Empowering students through transparency and digital innovation." } = Astro.props;
+---
+
 <!doctype html>
 <html lang="en">
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
 		<meta name="generator" content={Astro.generator} />
-		<title>Astro Basics</title>
+		
+		<!-- Primary Meta Tags -->
+		<title>{title} | SSG Hub</title>
+		<meta name="title" content={`${title} | SSG Hub`} />
+		<meta name="description" content={description} />
+
+		<!-- Open Graph / Facebook -->
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={Astro.url} />
+		<meta property="og:title" content={`${title} | SSG Hub`} />
+		<meta property="og:description" content={description} />
+		<meta property="og:image" content="/og-image.jpg" />
+
+		<!-- Google Fonts -->
+		<link rel="preconnect" href="https://fonts.googleapis.com">
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+		<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
 	</head>
-	<body>
-		<slot />
+	<body class="bg-brand-navy min-h-screen">
+		<header class="sticky top-0 z-50 w-full border-b border-white/5 bg-brand-navy/80 backdrop-blur-xl">
+			<div class="container mx-auto px-4 h-16 flex items-center justify-between">
+				<a href="/" class="flex items-center gap-2 group">
+					<div class="w-10 h-10 bg-brand-orange rounded-xl flex items-center justify-center shadow-lg shadow-brand-orange/20 group-hover:scale-110 transition-transform">
+						<span class="text-white font-bold text-xl">S</span>
+					</div>
+					<span class="font-display font-bold text-xl tracking-tight">SSG <span class="text-brand-orange">HUB</span></span>
+				</a>
+				
+				<nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-400">
+					<a href="/" class="hover:text-white transition-colors">Portal</a>
+					<a href="/transparency" class="hover:text-white transition-colors">Transparency</a>
+					<a href="/council" class="hover:text-white transition-colors">Council</a>
+					<a href="/linkage" class="hover:text-white transition-colors">Linkage</a>
+					<a href="/helpdesk" class="hover:text-white transition-colors">Helpdesk</a>
+				</nav>
+
+				<div class="flex items-center">
+					<a href="/officer/login" class="text-sm font-medium text-slate-400 hover:text-white transition-colors px-4 py-2 bg-white/5 rounded-full border border-white/5 hover:border-brand-orange/30">
+						Officer Access
+					</a>
+				</div>
+			</div>
+		</header>
+
+		<main>
+			<slot />
+		</main>
+
+		<footer class="border-t border-white/5 py-12 mt-20">
+			<div class="container mx-auto px-4 text-center">
+				<div class="flex flex-col md:flex-row justify-between items-center gap-8">
+					<div class="text-left">
+						<div class="font-display font-bold text-xl mb-2">SSG <span class="text-brand-orange">HUB</span></div>
+						<p class="text-slate-500 text-sm max-w-xs">Empowering the student body of Argao through digital transparency and active engagement.</p>
+					</div>
+					<div class="flex gap-12 text-sm text-slate-400">
+						<div class="flex flex-col gap-2">
+							<span class="text-white font-semibold">Portals</span>
+							<a href="/" class="hover:text-brand-orange">Social Pulse</a>
+							<a href="/transparency" class="hover:text-brand-orange">Ledger</a>
+							<a href="/bulletin" class="hover:text-brand-orange">Digital Bulletin</a>
+						</div>
+						<div class="flex flex-col gap-2">
+							<span class="text-white font-semibold">Connect</span>
+							<a href="#" class="hover:text-brand-orange">Facebook</a>
+							<a href="/helpdesk" class="hover:text-brand-orange">Helpdesk</a>
+							<a href="/linkage" class="hover:text-brand-orange">Partners</a>
+						</div>
+					</div>
+				</div>
+				<div class="mt-12 pt-8 border-t border-white/5 text-slate-600 text-xs">
+					© 2026 Supreme Student Government. Built for students, by students.
+				</div>
+			</div>
+		</footer>
 	</body>
 </html>
-
-<style>
-	html,
-	body {
-		margin: 0;
-		width: 100%;
-		height: 100%;
-	}
-</style>

@@ -1,0 +1,1413 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { createSupabaseServerClient, ROLE_ACCESS, COUNCIL_EDIT_ROLES, USER_ADMIN_ROLES } from '../../lib/auth';
+import { createClient } from '@supabase/supabase-js';
+import { 
+  LayoutDashboard, FileText, Shield, MessageSquare, Users,
+  Settings, LogOut, Search, Bell, Plus, Edit2, Trash2, Save,
+  Image as ImageIcon, CheckCircle, X, ChevronRight,
+  TrendingUp, BarChart3, Clock, AlertCircle, UserPlus, Key
+} from 'lucide-astro';
+
+// ── Auth: profile injected by middleware ─────────────────────────────────────
+const profile = Astro.locals.profile as any;
+const userRole: string = profile?.role ?? 'legislative';
+const userName: string = profile?.full_name ?? 'Officer';
+const allowedViews = ROLE_ACCESS[userRole] ?? [];
+const canEditCouncil = COUNCIL_EDIT_ROLES.includes(userRole);
+const canManageUsers = USER_ADMIN_ROLES.includes(userRole);
+
+// ── Server-side Supabase client ──────────────────────────────────────────────
+const supabase = createClient(
+  import.meta.env.PUBLIC_SUPABASE_URL,
+  import.meta.env.PUBLIC_SUPABASE_ANON_KEY
+);
+
+// ── Fetch all data in parallel ──────────────────────────────────────────────
+const [
+  { data: dbMembers },
+  { data: dbResolutions },
+  { data: dbEvents },
+  { data: dbExtraIncome },
+  { data: dbTickets },
+  { data: dbFiscal },
+  { data: dbUsers }
+] = await Promise.all([
+  supabase.from('council_members').select('*').order('category').order('name'),
+  supabase.from('resolutions').select('*').order('created_at', { ascending: false }),
+  supabase.from('audit_events').select('*').order('created_at', { ascending: false }),
+  supabase.from('extra_income').select('*').order('created_at', { ascending: false }),
+  supabase.from('helpdesk_tickets').select('*').order('created_at', { ascending: false }),
+  supabase.from('fiscal_config').select('*').order('created_at', { ascending: false }).limit(1),
+  canManageUsers
+    ? supabase.from('officer_profiles').select('*').order('created_at', { ascending: false })
+    : Promise.resolve({ data: [] })
+]);
+
+const allMembers     = dbMembers ?? [];
+const allResolutions = dbResolutions ?? [];
+const allEvents      = dbEvents ?? [];
+const allExtraIncome = dbExtraIncome ?? [];
+const allTickets     = dbTickets ?? [];
+const fiscalConfig   = dbFiscal?.[0] ?? null;
+const allUsers       = dbUsers ?? [];
+
+// ── Derived audit stats ─────────────────────────────────────────────────────
+const totalBudget     = fiscalConfig?.total_budget ?? 0;
+const totalExtraFunds = allExtraIncome.reduce((s: number, e: any) => s + (e.amount ?? 0), 0);
+const totalAllocated  = allEvents.reduce((s: number, e: any) => s + (e.allocated_budget ?? 0), 0);
+const totalSpent      = allEvents.reduce((s: number, e: any) => s + (e.actual_spent ?? 0), 0);
+const availableBudget = totalBudget - totalAllocated;
+
+// ── Overview stats ───────────────────────────────────────────────────────────
+const newTicketCount  = allTickets.filter((t: any) => t.state === 'New').length;
+const approvedResCount = allResolutions.filter((r: any) => r.status === 'Approved').length;
+
+// ── Role-filtered sidebar items ──────────────────────────────────────────────
+const ALL_MENU = [
+  { id: 'view-dashboard',  name: 'Dashboard',       icon: LayoutDashboard },
+  { id: 'view-council',    name: 'Council Manager',  icon: Users },
+  { id: 'view-legislative',name: 'Legislative',      icon: FileText },
+  { id: 'view-audit',      name: 'Audit Hub',        icon: Shield },
+  { id: 'view-helpdesk',   name: 'Helpdesk',         icon: MessageSquare },
+  { id: 'view-users',      name: 'User Management',  icon: UserPlus },
+  { id: 'view-settings',   name: 'Settings',         icon: Settings },
+];
+const menuItems = ALL_MENU.filter(item => allowedViews.includes(item.id));
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+const fmt = (n: number) => `₱ ${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const timeAgo = (iso: string) => {
+  if (!iso) return '—';
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+};
+
+const legislativeAuthors = allMembers.filter((m: any) =>
+  ['Senators', 'Program HRs'].includes(m.category)
+);
+
+const roleBadgeColor: Record<string, string> = {
+  superadmin: 'bg-brand-orange/20 text-brand-orange',
+  vp:         'bg-purple-500/20 text-purple-400',
+  finance:    'bg-emerald-500/20 text-emerald-400',
+  legislative:'bg-blue-500/20 text-blue-400',
+};
+---
+
+<Layout title="Officer Command Center">
+  <div class="flex h-screen overflow-hidden bg-[#061727]">
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 border-r border-white/5 bg-[#081b2d] flex flex-col hidden md:flex sticky top-0 h-screen overflow-y-auto flex-shrink-0">
+      <div class="p-6 border-b border-white/5">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 bg-brand-orange rounded-lg flex items-center justify-center font-bold">S</div>
+          <span class="font-display font-bold text-lg">SSG <span class="text-brand-orange">HUB</span></span>
+        </div>
+      </div>
+      
+      <nav class="flex-grow p-4 space-y-2" id="sidebar-nav">
+        {menuItems.map(item => (
+          <button 
+            data-target={item.id}
+            class={`nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all ${item.id === 'view-dashboard' ? 'bg-brand-orange text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
+          >
+            <item.icon class="w-4 h-4" />
+            {item.name}
+            {item.id === 'view-legislative' && <span class="ml-auto text-[10px] bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded-full">3</span>}
+          </button>
+        ))}
+      </nav>
+
+      <div class="p-4 border-t border-white/5">
+        <!-- Role badge -->
+        <div class={`mx-4 mb-3 px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest text-center ${roleBadgeColor[userRole] ?? 'bg-white/5 text-slate-400'}`}>
+          {userRole}
+        </div>
+        <form method="POST" action="/api/auth/signout">
+          <button type="submit" class="w-full flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-rose-400 transition-colors text-sm font-medium rounded-xl hover:bg-white/5">
+            <LogOut class="w-4 h-4" />
+            Sign Out
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto relative">
+      <!-- Top Header -->
+      <header class="h-16 border-b border-white/5 bg-[#081b2d]/50 backdrop-blur-xl px-8 flex items-center justify-between sticky top-0 z-10">
+        <div class="relative w-96">
+          <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+          <input type="text" placeholder="Search across hub..." class="w-full bg-white/5 border border-white/5 rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-brand-orange transition-all" />
+        </div>
+        
+        <div class="flex items-center gap-6">
+          <button class="relative text-slate-400 hover:text-white transition-colors">
+            <Bell class="w-5 h-5" />
+            <span class="absolute -top-1 -right-1 w-2 h-2 bg-brand-orange rounded-full"></span>
+          </button>
+          <div class="flex items-center gap-3 pl-6 border-l border-white/5">
+            <div class="text-right">
+              <div class="text-sm font-bold">{userName}</div>
+              <div class="text-[10px] text-brand-orange font-bold uppercase tracking-widest">{userRole}</div>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-white/10 border border-white/10 overflow-hidden">
+              <img src={`https://i.pravatar.cc/150?u=${profile?.id}`} alt={userName} class="w-full h-full object-cover" />
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="p-8">
+        <!-- VIEW: DASHBOARD OVERVIEW -->
+        <div id="view-dashboard" class="dashboard-view">
+          <div class="flex items-center justify-between mb-8">
+            <h1 class="text-3xl font-bold">Good Morning, <span class="text-brand-orange">{userName.split(' ')[0]}</span></h1>
+            <div class="text-sm text-slate-500 font-medium">{new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            {[
+              { label: 'Active Resolutions', val: String(allResolutions.length), icon: FileText, color: 'text-blue-400', bg: 'bg-blue-400/10' },
+              { label: 'Approved', val: String(approvedResCount), icon: Shield, color: 'text-emerald-400', bg: 'bg-emerald-400/10' },
+              { label: 'New Grievances', val: String(newTicketCount), icon: MessageSquare, color: 'text-rose-400', bg: 'bg-rose-400/10' },
+              { label: 'Total Officers', val: String(allMembers.length), icon: Users, color: 'text-amber-400', bg: 'bg-amber-400/10' }
+            ].map(stat => (
+              <div class="glass-card p-6">
+                <div class={`w-10 h-10 ${stat.bg} ${stat.color} rounded-xl flex items-center justify-center mb-4`}>
+                  <stat.icon class="w-5 h-5" />
+                </div>
+                <div class="text-2xl font-bold text-white mb-1">{stat.val}</div>
+                <div class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{stat.label}</div>
+              </div>
+            ))}
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="glass-card p-6">
+              <h3 class="font-bold mb-6 flex items-center justify-between">
+                Recent Activity
+                <span class="text-[10px] text-slate-500 uppercase">Last Submissions</span>
+              </h3>
+              <div class="space-y-6">
+                {allResolutions.slice(0, 3).map((r: any) => (
+                  <div class="flex items-center gap-4">
+                    <div class={`w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center ${
+                      r.status === 'Approved' ? 'text-emerald-500' : r.status === 'Under Review' ? 'text-blue-500' : 'text-amber-500'
+                    }`}>
+                      <FileText class="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div class="text-sm font-bold text-white">{r.title}</div>
+                      <div class="text-[10px] text-slate-500">{r.author} • {r.status} • {timeAgo(r.created_at)}</div>
+                    </div>
+                  </div>
+                ))}
+                {allResolutions.length === 0 && (
+                  <p class="text-slate-500 text-xs text-center py-4">No resolutions yet.</p>
+                )}
+              </div>
+            </div>
+            
+            <div class="glass-card p-6">
+               <h3 class="font-bold mb-6 flex items-center justify-between">
+                Event Allocations
+                <BarChart3 class="w-4 h-4 text-brand-orange" />
+              </h3>
+              <div class="space-y-6">
+                {allEvents.slice(0, 4).map((evt: any) => {
+                  const pct = evt.allocated_budget > 0 ? Math.round((evt.actual_spent / evt.allocated_budget) * 100) : 0;
+                  return (
+                    <div class="space-y-2">
+                      <div class="flex justify-between text-xs font-bold uppercase tracking-wider">
+                        <span class="text-slate-400">{evt.name}</span>
+                        <span class="text-white">{pct}%</span>
+                      </div>
+                      <div class="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
+                        <div class="h-full bg-brand-orange" style={`width: ${pct}%`}></div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {allEvents.length === 0 && (
+                  <p class="text-slate-500 text-xs text-center py-4">No events logged yet.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW: COUNCIL MANAGER -->
+        <div id="view-council" class="dashboard-view hidden">
+          <div class="flex items-center justify-between mb-8">
+            <div>
+              <h1 class="text-3xl font-bold mb-2">Council Directory <span class="text-brand-orange">Manager</span></h1>
+              <p class="text-slate-400">Manage the digital directory of the SSG Council.</p>
+            </div>
+            <button class="bg-brand-orange hover:bg-brand-orange/90 text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-brand-orange/20 transition-all">
+              <Plus class="w-5 h-5" /> Add Member
+            </button>
+          </div>
+
+          <div class="glass-card overflow-hidden">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class="text-slate-500 border-b border-white/5">
+                  <th class="p-6 font-bold uppercase tracking-widest text-[10px]">Member</th>
+                  <th class="p-6 font-bold uppercase tracking-widest text-[10px]">Position</th>
+                  <th class="p-6 font-bold uppercase tracking-widest text-[10px]">Category</th>
+                  <th class="p-6 font-bold uppercase tracking-widest text-[10px] text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="text-slate-300">
+                {allMembers.map((member: any) => (
+                  <tr class="border-b border-white/5 hover:bg-white/[0.02] transition-colors group" data-member-id={member.id}>
+                    <td class="p-6">
+                      <div class="flex items-center gap-4">
+                        <img src={member.image || 'https://i.pravatar.cc/150?u=' + member.id} class="w-10 h-10 rounded-xl object-cover border border-white/10" />
+                        <div>
+                          <div class="font-bold text-white member-name">{member.name}</div>
+                          <div class="text-[10px] text-slate-500 font-mono">{member.id?.slice(0,8).toUpperCase()}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="p-6">
+                      <div class="text-brand-orange font-medium member-role">{member.role}</div>
+                    </td>
+                    <td class="p-6">
+                      <span class="px-2 py-1 rounded bg-white/5 text-[10px] font-bold uppercase text-slate-400">
+                        {member.category}
+                      </span>
+                    </td>
+                    <td class="p-6 text-right">
+                      {canEditCouncil && (
+                        <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button 
+                            class="edit-member-btn p-2 bg-brand-orange/10 text-brand-orange rounded-lg hover:bg-brand-orange/20 transition-all" 
+                            data-name={member.name} 
+                            data-role={member.role}
+                            data-image={member.image}
+                            data-category={member.category}
+                          >
+                            <Edit2 class="w-4 h-4" />
+                          </button>
+                          <button class="p-2 bg-rose-500/10 text-rose-500 rounded-lg hover:bg-rose-500/20 transition-all">
+                            <Trash2 class="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- VIEW: LEGISLATIVE TRACKER -->
+        <div id="view-legislative" class="dashboard-view hidden">
+          <div class="flex items-center justify-between mb-8">
+            <div>
+              <h1 class="text-3xl font-bold mb-2">Legislative <span class="text-brand-orange">Tracker</span></h1>
+              <p class="text-slate-400">Review and manage proposed student resolutions.</p>
+            </div>
+            <button id="add-res-btn" class="bg-brand-orange text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-brand-orange/20 transition-all">
+              <Plus class="w-5 h-5" /> New Resolution
+            </button>
+          </div>
+
+          <div class="space-y-4" id="resolution-list">
+            {allResolutions.map((res: any) => (
+              <div class="glass-card p-6 flex items-center justify-between group hover:border-white/10 transition-all res-card" data-res-db-id={res.id}>
+                <div class="flex items-center gap-6">
+                  <div class="w-12 h-12 bg-white/5 rounded-xl flex items-center justify-center font-mono text-[10px] text-slate-500 res-id">
+                    {res.reso_number}
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-white mb-1 group-hover:text-brand-orange transition-colors res-title">{res.title}</h3>
+                    <div class="text-[10px] text-slate-500 uppercase tracking-widest res-meta">{res.author} • {timeAgo(res.created_at)}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-6">
+                   <span class={`px-3 py-1 rounded-full text-[10px] font-bold uppercase res-status-badge ${
+                    res.status === 'Approved' ? 'bg-emerald-500/10 text-emerald-400' : 
+                    res.status === 'Under Review' ? 'bg-blue-500/10 text-blue-400' : 'bg-amber-500/10 text-amber-400'
+                  }`}>
+                    {res.status}
+                  </span>
+                  <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button 
+                      class="edit-res-btn p-2 bg-brand-orange/10 text-brand-orange rounded-lg hover:bg-brand-orange/20 transition-all"
+                      data-id={res.reso_number}
+                      data-title={res.title}
+                      data-author={res.author}
+                      data-status={res.status}
+                      data-link={res.document_link}
+                    >
+                      <Edit2 class="w-4 h-4" />
+                    </button>
+                    <button class="p-2 bg-rose-500/10 text-rose-500 rounded-lg hover:bg-rose-500/20 transition-all">
+                      <Trash2 class="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+            {allResolutions.length === 0 && (
+              <div class="glass-card p-16 text-center">
+                <FileText class="w-10 h-10 text-slate-700 mx-auto mb-4" />
+                <p class="text-slate-500 text-sm">No resolutions yet. Click <strong>New Resolution</strong> to add one.</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <!-- VIEW: AUDIT HUB -->
+        <div id="view-audit" class="dashboard-view hidden">
+          <div class="flex items-center justify-between mb-8">
+            <h1 class="text-3xl font-bold">Audit <span class="text-brand-orange">Hub</span></h1>
+            <div class="flex items-center gap-3">
+               <button id="config-budget-btn" class="bg-white/5 hover:bg-white/10 text-white px-4 py-2.5 rounded-xl text-xs font-bold border border-white/5 flex items-center gap-2 transition-all">
+                 <Settings class="w-4 h-4 text-slate-400" /> Config Fiscal Year
+               </button>
+               <button id="add-extra-funds-btn" class="bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 px-4 py-2.5 rounded-xl text-xs font-bold border border-emerald-500/10 flex items-center gap-2 transition-all">
+                 <Plus class="w-4 h-4" /> Add Extra Funds
+               </button>
+               <button id="log-event-btn" class="bg-brand-orange text-white px-6 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 shadow-lg shadow-brand-orange/20 transition-all">
+                 <Plus class="w-4 h-4" /> Log New Event
+               </button>
+            </div>
+          </div>
+
+          <!-- Top Level Stats -->
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="glass-card p-6 border-l-4 border-l-brand-orange relative overflow-hidden group">
+              <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform">
+                <Shield class="w-12 h-12" />
+              </div>
+              <div class="text-[9px] text-slate-500 mb-2 font-bold uppercase tracking-[0.2em]">Fiscal Available</div>
+              <div class="text-2xl font-bold text-white mb-1" id="stat-avail-budget">{fmt(availableBudget)}</div>
+              <div class="text-[10px] text-brand-orange font-bold">Main Appropriation</div>
+            </div>
+            <div class="glass-card p-6 border-l-4 border-l-emerald-400 relative overflow-hidden group">
+              <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform">
+                <TrendingUp class="w-12 h-12" />
+              </div>
+              <div class="text-[9px] text-slate-500 mb-2 font-bold uppercase tracking-[0.2em]">Extra Funds</div>
+              <div class="text-2xl font-bold text-white mb-1" id="stat-extra-funds">{fmt(totalExtraFunds)}</div>
+              <div class="text-[10px] text-emerald-400 font-bold">Merch & Linkages</div>
+            </div>
+            <div class="glass-card p-6 border-l-4 border-l-blue-400">
+              <div class="text-[9px] text-slate-500 mb-2 font-bold uppercase tracking-[0.2em]">Allocated to Events</div>
+              <div class="text-2xl font-bold text-white mb-1" id="stat-allocated">{fmt(totalAllocated)}</div>
+              <div class="text-[10px] text-blue-400 font-bold">Pending Liquidation</div>
+            </div>
+            <div class="glass-card p-6 border-l-4 border-l-rose-400">
+              <div class="text-[9px] text-slate-500 mb-2 font-bold uppercase tracking-[0.2em]">Actual Expenses</div>
+              <div class="text-2xl font-bold text-white mb-1" id="stat-expenses">{fmt(totalSpent)}</div>
+              <div class="text-[10px] text-rose-400 font-bold">Audited & Verified</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- Event Budget List -->
+            <div class="lg:col-span-8 space-y-6">
+              <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                <BarChart3 class="w-4 h-4" /> Active Event Allocations
+              </h3>
+              
+              <div class="space-y-4" id="event-list">
+                {allEvents.map((event: any) => {
+                  const pct = event.allocated_budget > 0 ? Math.min(100, Math.round((event.actual_spent / event.allocated_budget) * 100)) : 0;
+                  return (
+                    <div class="glass-card p-6 group hover:border-white/10 transition-all">
+                      <div class="flex items-center justify-between mb-4">
+                        <div>
+                          <h4 class="font-bold text-white group-hover:text-brand-orange transition-colors">{event.name}</h4>
+                          <div class="text-[10px] text-slate-500 uppercase tracking-widest mt-1">{event.status} • {timeAgo(event.created_at)}</div>
+                        </div>
+                        <span class={`px-3 py-1 rounded-full text-[10px] font-bold uppercase ${
+                          event.status === 'Liquidated' ? 'bg-emerald-500/10 text-emerald-400' : 
+                          event.status === 'In Progress' ? 'bg-blue-500/10 text-blue-400' : 'bg-amber-500/10 text-amber-400'
+                        }`}>
+                          {event.status}
+                        </span>
+                      </div>
+                      <div class="grid grid-cols-2 gap-8">
+                        <div>
+                          <div class="flex justify-between text-[10px] font-bold uppercase mb-2">
+                            <span class="text-slate-500">Spend vs. Budget</span>
+                            <span class="text-white">{fmt(event.actual_spent)} / {fmt(event.allocated_budget)}</span>
+                          </div>
+                          <div class="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
+                            <div class="h-full bg-brand-orange" style={`width: ${pct}%`}></div>
+                          </div>
+                        </div>
+                        <div class="flex items-center justify-end gap-2">
+                          <button class="px-4 py-2 bg-white/5 rounded-lg text-[10px] font-bold uppercase hover:bg-white/10 transition-all flex items-center gap-2">
+                            <FileText class="w-3.5 h-3.5" /> Log Expense
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {allEvents.length === 0 && (
+                  <div class="glass-card p-12 text-center">
+                    <Shield class="w-8 h-8 text-slate-700 mx-auto mb-3" />
+                    <p class="text-slate-500 text-sm">No events logged yet. Click <strong>Log New Event</strong> to start.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <!-- Extra Funds Sidebar -->
+            <div class="lg:col-span-4 space-y-6">
+              <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                <Shield class="w-4 h-4 text-emerald-400" /> Income Transparency
+              </h3>
+              <div class="glass-card p-6 bg-emerald-500/[0.02] border-emerald-500/10">
+                <div class="space-y-6">
+                  <div class="space-y-4">
+                    {allExtraIncome.map((fund: any) => (
+                      <div class="flex items-center justify-between">
+                        <div>
+                          <div class="text-xs font-bold text-white">{fund.source}</div>
+                          <div class="text-[10px] text-slate-500 uppercase">{timeAgo(fund.created_at)}</div>
+                        </div>
+                        <div class="text-xs font-bold text-emerald-400">+ {fmt(fund.amount)}</div>
+                      </div>
+                    ))}
+                    {allExtraIncome.length === 0 && (
+                      <p class="text-slate-500 text-xs text-center py-2">No extra income recorded.</p>
+                    )}
+                  </div>
+                </div>
+                <button class="w-full mt-8 py-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-xl text-[10px] font-bold uppercase hover:bg-emerald-500/20 transition-all">
+                  View Full Income Report
+                </button>
+              </div>
+
+              <!-- Audit Alerts -->
+              <div class="glass-card p-5 bg-amber-500/[0.02] border-amber-500/10">
+                 <div class="flex items-center gap-3 mb-4 text-amber-400">
+                    <AlertCircle class="w-4 h-4" />
+                    <span class="text-[10px] font-bold uppercase tracking-widest">Audit Alerts</span>
+                 </div>
+                 <p class="text-[11px] text-slate-400 leading-relaxed">
+                   {allEvents.filter((e: any) => e.status === 'Pending').length} event(s) pending liquidation.
+                   {allEvents.filter((e: any) => e.status === 'In Progress').length > 0 && (
+                     <span> {allEvents.filter((e: any) => e.status === 'In Progress').length} in progress.</span>
+                   )}
+                 </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW: HELPDESK -->
+        <div id="view-helpdesk" class="dashboard-view hidden">
+          <div class="flex items-center justify-between mb-8">
+            <div>
+              <h1 class="text-3xl font-bold mb-2">Grievance <span class="text-brand-orange">Inbox</span></h1>
+              <p class="text-slate-400">Review and resolve concerns submitted by the student body.</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="relative">
+                <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+                <input type="text" placeholder="Search tickets..." class="bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-2 text-xs focus:outline-none focus:border-brand-orange transition-all" />
+              </div>
+              <div class="flex bg-white/5 p-1 rounded-xl border border-white/5">
+                {['All', 'Urgent', 'Resolved'].map(filter => (
+                  <button class={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all ${filter === 'All' ? 'bg-brand-orange text-white' : 'text-slate-400 hover:text-white'}`}>
+                    {filter}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4" id="grievance-list">
+            {allTickets.map((tkt: any) => (
+              <div class="glass-card p-6 flex items-center justify-between group hover:border-white/10 transition-all ticket-card" data-status={tkt.urgency} data-state={tkt.state} data-ticket-db-id={tkt.id}>
+                <div class="flex items-center gap-6">
+                  <div class={`w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-lg ${
+                    tkt.urgency === 'Urgent' ? 'bg-rose-500/10 text-rose-500' : 'bg-blue-500/10 text-blue-500'
+                  }`}>
+                    {tkt.urgency === 'Urgent' ? '!' : '?'}
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-white mb-1 group-hover:text-brand-orange transition-colors ticket-title">{tkt.title}</h3>
+                    <div class="text-[10px] text-slate-500 uppercase tracking-widest ticket-meta">
+                      {tkt.ticket_number} • Submitted by {tkt.author} • {timeAgo(tkt.created_at)}
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-6">
+                  <div class="text-right mr-4">
+                    <div class={`ticket-state-badge text-[10px] font-bold uppercase tracking-widest mb-1 ${
+                      tkt.state === 'Resolved' ? 'text-emerald-400' : tkt.state === 'In Progress' ? 'text-blue-400' : 'text-amber-400'
+                    }`}>
+                      {tkt.state}
+                    </div>
+                    <div class="text-[9px] text-slate-500">{tkt.urgency}</div>
+                  </div>
+                  <button 
+                    class="resolve-tkt-btn px-4 py-2 bg-white/5 hover:bg-brand-orange hover:text-white rounded-lg text-[10px] font-bold uppercase transition-all"
+                    data-id={tkt.ticket_number}
+                    data-title={tkt.title}
+                    data-desc={tkt.description}
+                    data-status={tkt.urgency}
+                    data-state={tkt.state}
+                    data-author={tkt.author}
+                  >
+                    Resolve concern
+                  </button>
+                </div>
+              </div>
+            ))}
+            {allTickets.length === 0 && (
+              <div class="glass-card p-16 text-center">
+                <MessageSquare class="w-10 h-10 text-slate-700 mx-auto mb-4" />
+                <p class="text-slate-500 text-sm">No grievances submitted yet.</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <!-- VIEW: USER MANAGEMENT (superadmin only) -->
+        <div id="view-users" class="dashboard-view hidden">
+          <div class="flex items-center justify-between mb-8">
+            <div>
+              <h1 class="text-3xl font-bold mb-2">User <span class="text-brand-orange">Management</span></h1>
+              <p class="text-slate-400">Create and manage officer accounts and their access levels.</p>
+            </div>
+            <button id="create-user-btn" class="bg-brand-orange text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-brand-orange/20">
+              <UserPlus class="w-5 h-5" /> Create Officer Account
+            </button>
+          </div>
+
+          <!-- Role legend -->
+          <div class="flex items-center gap-3 mb-6">
+            {(['superadmin','vp','finance','legislative'] as const).map(r => (
+              <span class={`px-3 py-1 rounded-full text-[10px] font-bold uppercase ${roleBadgeColor[r]}`}>{r}</span>
+            ))}
+          </div>
+
+          <div class="glass-card overflow-hidden">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class="text-slate-500 border-b border-white/5">
+                  <th class="p-6 font-bold uppercase tracking-widest text-[10px]">Officer</th>
+                  <th class="p-6 font-bold uppercase tracking-widest text-[10px]">Email</th>
+                  <th class="p-6 font-bold uppercase tracking-widest text-[10px]">Role / Access</th>
+                  <th class="p-6 font-bold uppercase tracking-widest text-[10px]">Status</th>
+                  <th class="p-6 font-bold uppercase tracking-widest text-[10px] text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="text-slate-300">
+                {allUsers.map((u: any) => (
+                  <tr class="border-b border-white/5 hover:bg-white/[0.02] transition-colors group">
+                    <td class="p-6">
+                      <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-white/10 overflow-hidden">
+                          <img src={`https://i.pravatar.cc/150?u=${u.id}`} class="w-full h-full object-cover" />
+                        </div>
+                        <div class="font-bold text-white">{u.full_name}</div>
+                      </div>
+                    </td>
+                    <td class="p-6 text-slate-400 text-xs">{u.email}</td>
+                    <td class="p-6">
+                      <span class={`px-2 py-1 rounded text-[10px] font-bold uppercase ${roleBadgeColor[u.role] ?? 'bg-white/5 text-slate-400'}`}>{u.role}</span>
+                    </td>
+                    <td class="p-6">
+                      <span class={`text-[10px] font-bold uppercase ${u.is_active ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        {u.is_active ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td class="p-6 text-right">
+                      <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          class="edit-user-btn p-2 bg-brand-orange/10 text-brand-orange rounded-lg hover:bg-brand-orange/20 transition-all"
+                          data-user-id={u.id}
+                          data-user-name={u.full_name}
+                          data-user-email={u.email}
+                          data-user-role={u.role}
+                          data-user-active={String(u.is_active)}
+                        >
+                          <Edit2 class="w-4 h-4" />
+                        </button>
+                        <button
+                          class="toggle-user-btn p-2 rounded-lg transition-all {u.is_active ? 'bg-rose-500/10 text-rose-500 hover:bg-rose-500/20' : 'bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20'}"
+                          data-user-id={u.id}
+                          data-user-active={String(u.is_active)}
+                          title={u.is_active ? 'Deactivate' : 'Activate'}
+                        >
+                          {u.is_active ? <X class="w-4 h-4" /> : <CheckCircle class="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {allUsers.length === 0 && (
+                  <tr><td colspan="5" class="p-16 text-center text-slate-500 text-sm">No officer accounts yet. Click <strong>Create Officer Account</strong> to add one.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- VIEW: SETTINGS -->
+        <div id="view-settings" class="dashboard-view hidden">
+          <div class="flex items-center justify-between mb-8">
+            <h1 class="text-3xl font-bold">Account <span class="text-brand-orange">Settings</span></h1>
+          </div>
+          <div class="glass-card p-8 max-w-2xl">
+            <div class="space-y-6">
+              <div class="flex items-center gap-6 pb-6 border-b border-white/5">
+                <div class="w-20 h-20 rounded-2xl bg-white/5 border border-white/10 overflow-hidden">
+                  <img src="https://i.pravatar.cc/150?u=admin" class="w-full h-full object-cover" />
+                </div>
+                <div>
+                  <button class="px-4 py-2 bg-brand-orange text-white text-xs font-bold rounded-lg mb-2">Change Avatar</button>
+                  <div class="text-[10px] text-slate-500 uppercase">Recommended: 400x400px JPG/PNG</div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-6">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Display Name</label>
+                  <input type="text" value="Admin Officer" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Email Address</label>
+                  <input type="email" value="admin@ssghub.edu" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all" />
+                </div>
+              </div>
+              <button class="w-full py-4 bg-white/5 border border-white/5 text-white rounded-xl font-bold hover:bg-white/10 transition-all">Update Profile</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Helpdesk: Resolution Modal -->
+      <div id="helpdesk-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+        <div class="glass-card w-full max-w-lg p-8 relative scale-95 transition-transform duration-300" id="helpdesk-modal-content">
+          <button class="close-helpdesk-modal absolute top-6 right-6 text-slate-500 hover:text-white transition-colors">
+            <X class="w-6 h-6" />
+          </button>
+          
+          <h2 class="text-2xl font-bold mb-2 flex items-center gap-3">
+            <MessageSquare class="w-6 h-6 text-brand-orange" />
+            Resolve <span class="text-brand-orange">Concern</span>
+          </h2>
+          <div id="modal-tkt-id" class="text-[10px] text-slate-500 uppercase tracking-widest mb-8">Ticket #TKT-001</div>
+
+          <div class="space-y-6">
+             <div class="p-4 bg-white/5 rounded-xl border border-white/5">
+                <div class="text-[10px] font-bold text-slate-500 uppercase mb-2">Student Concern:</div>
+                <div id="modal-tkt-title" class="font-bold text-white mb-2">Broken Aircon - RM 204</div>
+                <p id="modal-tkt-desc" class="text-xs text-slate-400 leading-relaxed italic">
+                  "The aircon has been leaking for 3 days and making a loud noise."
+                </p>
+             </div>
+
+             <div class="grid grid-cols-2 gap-4">
+                <div class="custom-select-container">
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Ticket Status</label>
+                  <select id="modal-tkt-state" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all appearance-none">
+                    <option value="New">New</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Resolved">Resolved</option>
+                    <option value="Closed">Closed</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Assigned Officer</label>
+                  <select class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all appearance-none">
+                    <option>Executive Secretary</option>
+                    <option>General Services Head</option>
+                    <option>Logistics Officer</option>
+                  </select>
+                </div>
+             </div>
+
+             <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Official Resolution / Reply</label>
+                <textarea rows="4" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all text-xs" placeholder="Describe how this concern was addressed..."></textarea>
+             </div>
+
+             <div class="flex gap-4">
+                <button class="close-helpdesk-modal flex-grow py-3 rounded-xl font-bold border border-white/5 text-slate-400 hover:bg-white/5 transition-all">Cancel</button>
+                <button id="save-resolution" class="flex-grow py-3 bg-brand-orange text-white rounded-xl font-bold hover:shadow-lg hover:shadow-brand-orange/20 transition-all flex items-center justify-center gap-2">
+                  <CheckCircle class="w-4 h-4" /> Resolve Concern
+                </button>
+             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Edit Modal Overlay (Retained from Council Manager) -->
+      <div id="edit-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+        <div class="glass-card w-full max-w-lg p-8 relative scale-95 transition-transform duration-300" id="modal-content">
+          <button id="close-modal" class="absolute top-6 right-6 text-slate-500 hover:text-white transition-colors">
+            <X class="w-6 h-6" />
+          </button>
+          
+          <h2 class="text-2xl font-bold mb-8 flex items-center gap-3">
+            <Edit2 class="w-6 h-6 text-brand-orange" />
+            Edit Council <span class="text-brand-orange">Member</span>
+          </h2>
+
+          <div class="space-y-5">
+            <div class="flex justify-center mb-6">
+              <div class="w-28 h-28 rounded-3xl bg-brand-navy border-2 border-brand-orange/30 overflow-hidden shadow-2xl">
+                <img id="modal-img-preview" src="https://i.pravatar.cc/150?u=preview" class="w-full h-full object-cover" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Member Name</label>
+                <input type="text" id="edit-name" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all" />
+              </div>
+              <div class="custom-select-container">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Category</label>
+                <select id="edit-category" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all appearance-none">
+                  <option value="Advisers">Advisers</option>
+                  <option value="Executives">Executives</option>
+                  <option value="Senators">Senators</option>
+                  <option value="Program HRs">Program HRs</option>
+                  <option value="Committee">Committees</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Position / Role</label>
+              <input type="text" id="edit-role" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all" />
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Image URL</label>
+              <input type="text" id="edit-image-url" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-slate-400 text-sm focus:outline-none focus:border-brand-orange transition-all font-mono" />
+            </div>
+
+            <div class="pt-4 flex gap-4">
+              <button id="cancel-edit" class="flex-grow py-3 rounded-xl font-bold border border-white/5 text-slate-400 hover:bg-white/5 transition-all">Cancel</button>
+              <button id="save-edit" class="flex-grow py-3 bg-brand-orange text-white rounded-xl font-bold hover:shadow-lg hover:shadow-brand-orange/20 transition-all flex items-center justify-center gap-2">
+                <Save class="w-4 h-4" /> Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Success Toast -->
+      <div id="save-toast" class="fixed bottom-8 right-8 flex items-center gap-4 bg-emerald-500 text-white px-6 py-4 rounded-2xl shadow-2xl z-[60] hidden animate-in fade-in slide-in-from-bottom-8 duration-500">
+        <CheckCircle class="w-6 h-6" />
+        <div>
+          <div class="font-bold" id="toast-title">Changes Saved</div>
+          <div class="text-xs opacity-90" id="toast-desc">The request was processed successfully.</div>
+        </div>
+      </div>
+      <!-- Legislative Modal -->
+      <div id="res-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+        <div class="glass-card w-full max-w-lg p-8 relative scale-95 transition-transform duration-300" id="res-modal-content">
+          <button id="close-res-modal" class="absolute top-6 right-6 text-slate-500 hover:text-white transition-colors">
+            <X class="w-6 h-6" />
+          </button>
+          
+          <h2 class="text-2xl font-bold mb-8 flex items-center gap-3">
+            <FileText class="w-6 h-6 text-brand-orange" />
+            Manage <span class="text-brand-orange">Resolution</span>
+          </h2>
+
+          <div class="space-y-5">
+            <div class="grid grid-cols-3 gap-4">
+              <div class="col-span-1">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Reso Number</label>
+                <input type="text" id="res-id-input" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all font-mono" placeholder="RES-000" />
+              </div>
+              <div class="col-span-2">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Resolution Title</label>
+                <input type="text" id="res-title" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div class="custom-select-container">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Author</label>
+                <select id="res-author" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all appearance-none">
+                  <optgroup label="Senatorial Council" class="bg-brand-navy">
+                    {legislatives.senators.map(s => (
+                      <option value={s.college + " Senator"}>{s.name} ({s.college})</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Program Representatives" class="bg-brand-navy">
+                    {legislatives.hrs.map(h => (
+                      <option value={h.program + " HR"}>{h.name} ({h.program})</option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+              <div class="custom-select-container">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Status</label>
+                <select id="res-status" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all appearance-none">
+                  <option value="Pending">Pending</option>
+                  <option value="Under Review">Under Review</option>
+                  <option value="Approved">Approved</option>
+                  <option value="Archived">Archived</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Document Link (PDF / URL)</label>
+              <input type="text" id="res-link" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-slate-400 text-sm focus:outline-none focus:border-brand-orange transition-all font-mono" placeholder="https://docs.google.com/..." />
+            </div>
+
+            <div class="pt-4 flex gap-4">
+              <button id="cancel-res" class="flex-grow py-3 rounded-xl font-bold border border-white/5 text-slate-400 hover:bg-white/5 transition-all">Cancel</button>
+              <button id="save-res" class="flex-grow py-3 bg-brand-orange text-white rounded-xl font-bold hover:shadow-lg hover:shadow-brand-orange/20 transition-all flex items-center justify-center gap-2">
+                <Save class="w-4 h-4" /> Save Resolution
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Audit: Fiscal Config Modal -->
+      <div id="audit-config-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+        <div class="glass-card w-full max-w-md p-8 relative scale-95 transition-transform duration-300" id="audit-config-content">
+          <button class="close-audit-modal absolute top-6 right-6 text-slate-500 hover:text-white transition-colors">
+            <X class="w-6 h-6" />
+          </button>
+          <h2 class="text-2xl font-bold mb-8 flex items-center gap-3">
+            <Settings class="w-6 h-6 text-brand-orange" />
+            Config <span class="text-brand-orange">Fiscal Year</span>
+          </h2>
+          <div class="space-y-6">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Total Annual Budget</label>
+              <div class="relative">
+                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 font-bold">₱</span>
+                <input type="number" id="input-fiscal-total" class="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all" placeholder="0.00" />
+              </div>
+              <p class="text-[9px] text-slate-500 mt-2 italic">This sets the primary appropriation for the current fiscal year.</p>
+            </div>
+            <button id="save-fiscal-config" class="w-full py-4 bg-brand-orange text-white rounded-xl font-bold hover:shadow-lg hover:shadow-brand-orange/20 transition-all flex items-center justify-center gap-2">
+              <Save class="w-4 h-4" /> Save Configuration
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audit: Extra Funds Modal -->
+      <div id="extra-funds-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+        <div class="glass-card w-full max-w-md p-8 relative scale-95 transition-transform duration-300" id="extra-funds-content">
+          <button class="close-audit-modal absolute top-6 right-6 text-slate-500 hover:text-white transition-colors">
+            <X class="w-6 h-6" />
+          </button>
+          <h2 class="text-2xl font-bold mb-8 flex items-center gap-3">
+            <TrendingUp class="w-6 h-6 text-emerald-400" />
+            Log <span class="text-emerald-400">Extra Funds</span>
+          </h2>
+          <div class="space-y-5">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Source of Income</label>
+              <input type="text" id="input-fund-source" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-400 transition-all" placeholder="e.g. Merch Sales" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Amount Received</label>
+              <div class="relative">
+                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 font-bold">₱</span>
+                <input type="number" id="input-fund-amount" class="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-3 text-white focus:outline-none focus:border-emerald-400 transition-all" placeholder="0.00" />
+              </div>
+            </div>
+            <button id="save-extra-fund" class="w-full py-4 bg-emerald-500 text-white rounded-xl font-bold hover:shadow-lg hover:shadow-emerald-500/20 transition-all">
+              Add to Revenue
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audit: Log Event Modal -->
+      <div id="audit-event-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+        <div class="glass-card w-full max-w-md p-8 relative scale-95 transition-transform duration-300" id="audit-event-content">
+          <button class="close-audit-modal absolute top-6 right-6 text-slate-500 hover:text-white transition-colors">
+            <X class="w-6 h-6" />
+          </button>
+          <h2 class="text-2xl font-bold mb-8 flex items-center gap-3">
+            <Plus class="w-6 h-6 text-brand-orange" />
+            Allocate <span class="text-brand-orange">Event Budget</span>
+          </h2>
+          <div class="space-y-5">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Event Name</label>
+              <input type="text" id="input-evt-name" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all" placeholder="e.g. Year-end Party" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Allocated Budget</label>
+              <div class="relative">
+                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 font-bold">₱</span>
+                <input type="number" id="input-evt-budget" class="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-all" placeholder="0.00" />
+              </div>
+              <p class="text-[9px] text-slate-500 mt-2">Drawn from available fiscal budget.</p>
+            </div>
+            <button id="save-event-log" class="w-full py-4 bg-brand-orange text-white rounded-xl font-bold transition-all">
+              Initialize Event Ledger
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</Layout>
+
+<style>
+  input:focus, select:focus {
+    outline: none;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: #EE5A24 !important;
+  }
+
+  select option {
+    background-color: #081b2d;
+    color: white;
+    padding: 12px;
+  }
+
+  .custom-select-container {
+    position: relative;
+  }
+
+  .custom-select-container::after {
+    content: '';
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    width: 12px;
+    height: 12px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='white' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5' /%3E%3C/svg%3E");
+    background-size: contain;
+    background-repeat: no-repeat;
+    pointer-events: none;
+    opacity: 0.5;
+  }
+</style>
+
+<script>
+  import { createClient } from '@supabase/supabase-js';
+  import { updateCouncilMember, createResolution, updateResolution, setFiscalBudget, addExtraIncome, createAuditEvent, updateTicket } from '../../lib/api';
+
+  const supabase = createClient(
+    import.meta.env.PUBLIC_SUPABASE_URL,
+    import.meta.env.PUBLIC_SUPABASE_ANON_KEY
+  );
+
+  // ── Sign Out ─────────────────────────────────────────────────────────────────
+  document.getElementById('signout-btn')?.addEventListener('click', async () => {
+    await supabase.auth.signOut();
+    window.location.href = '/officer/login';
+  });
+
+  // ─── VIEW SWITCHING ───────────────────────────────────────────LOGIC
+  const navItems = document.querySelectorAll('.nav-item');
+  const views = document.querySelectorAll('.dashboard-view');
+
+  navItems.forEach(item => {
+    item.addEventListener('click', () => {
+      const targetId = item.getAttribute('data-target');
+      
+      // Update sidebar UI
+      navItems.forEach(nav => nav.classList.remove('bg-brand-orange', 'text-white'));
+      navItems.forEach(nav => nav.classList.add('text-slate-400', 'hover:bg-white/5', 'hover:text-white'));
+      item.classList.add('bg-brand-orange', 'text-white');
+      item.classList.remove('text-slate-400', 'hover:bg-white/5', 'hover:text-white');
+
+      // Update View visibility
+      views.forEach(view => view.classList.add('hidden'));
+      document.getElementById(targetId)?.classList.remove('hidden');
+    });
+  });
+
+  // MODAL LOGIC
+  const modal = document.getElementById('edit-modal');
+  const modalContent = document.getElementById('modal-content');
+  const closeBtn = document.getElementById('close-modal');
+  const cancelBtn = document.getElementById('cancel-edit');
+  const saveBtn = document.getElementById('save-edit');
+  const toast = document.getElementById('save-toast');
+
+  const nameInput = document.getElementById('edit-name') as HTMLInputElement;
+  const roleInput = document.getElementById('edit-role') as HTMLInputElement;
+  const catInput = document.getElementById('edit-category') as HTMLSelectElement;
+  const imgInput = document.getElementById('edit-image-url') as HTMLInputElement;
+  const imgPreview = document.getElementById('modal-img-preview') as HTMLImageElement;
+
+  let currentEditingRow: HTMLElement | null = null;
+
+  document.querySelectorAll('.edit-member-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const target = e.currentTarget as HTMLElement;
+      currentEditingRow = target.closest('tr');
+      
+      const name = target.getAttribute('data-name');
+      const role = target.getAttribute('data-role');
+      const image = target.getAttribute('data-image');
+      const category = target.getAttribute('data-category');
+
+      if (nameInput) nameInput.value = name || '';
+      if (roleInput) roleInput.value = role || '';
+      if (catInput) catInput.value = category || '';
+      if (imgInput) imgInput.value = image || '';
+      if (imgPreview) imgPreview.src = image || '';
+
+      modal?.classList.remove('hidden');
+      setTimeout(() => {
+        modal?.classList.remove('opacity-0');
+        modalContent?.classList.remove('scale-95');
+      }, 10);
+    });
+  });
+
+  const closeModal = () => {
+    modal?.classList.add('opacity-0');
+    modalContent?.classList.add('scale-95');
+    setTimeout(() => {
+      modal?.classList.add('hidden');
+    }, 300);
+  };
+
+  [closeBtn, cancelBtn].forEach(btn => btn?.addEventListener('click', closeModal));
+
+  saveBtn?.addEventListener('click', async () => {
+    if (currentEditingRow) {
+      const memberId = currentEditingRow.getAttribute('data-member-id');
+
+      const nameEl = currentEditingRow.querySelector('.member-name');
+      const roleEl = currentEditingRow.querySelector('.member-role');
+      const catEl = currentEditingRow.querySelector('td:nth-child(3) span');
+      const imgEl = currentEditingRow.querySelector('img');
+
+      if (nameEl) nameEl.textContent = nameInput.value;
+      if (roleEl) roleEl.textContent = roleInput.value;
+      if (catEl) catEl.textContent = catInput.value;
+      if (imgEl) imgEl.src = imgInput.value;
+
+      // Persist to Supabase
+      if (memberId) {
+        await updateCouncilMember(memberId, {
+          name: nameInput.value,
+          role: roleInput.value,
+          category: catInput.value,
+          image: imgInput.value
+        });
+      }
+
+      showToast('Profile Updated', 'Changes saved to database.');
+      closeModal();
+    }
+  });
+
+  imgInput?.addEventListener('input', (e) => {
+    const val = (e.target as HTMLInputElement).value;
+    if (imgPreview) imgPreview.src = val;
+  });
+
+  // LEGISLATIVE MODAL LOGIC
+  const resModal = document.getElementById('res-modal');
+  const resModalContent = document.getElementById('res-modal-content');
+  const closeResBtn = document.getElementById('close-res-modal');
+  const cancelResBtn = document.getElementById('cancel-res');
+  const saveResBtn = document.getElementById('save-res');
+
+  const resTitleInput = document.getElementById('res-title') as HTMLInputElement;
+  const resIdInput = document.getElementById('res-id-input') as HTMLInputElement;
+  const resAuthorInput = document.getElementById('res-author') as HTMLSelectElement;
+  const resStatusInput = document.getElementById('res-status') as HTMLSelectElement;
+  const resLinkInput = document.getElementById('res-link') as HTMLInputElement;
+
+  let currentEditingRes: HTMLElement | null = null;
+
+  const openResModal = () => {
+    resModal?.classList.remove('hidden');
+    setTimeout(() => {
+      resModal?.classList.remove('opacity-0');
+      resModalContent?.classList.remove('scale-95');
+    }, 10);
+  };
+
+  const closeResModal = () => {
+    resModal?.classList.add('opacity-0');
+    resModalContent?.classList.add('scale-95');
+    setTimeout(() => resModal?.classList.add('hidden'), 300);
+  };
+
+  document.getElementById('add-res-btn')?.addEventListener('click', () => {
+    currentEditingRes = null;
+    if (resTitleInput) resTitleInput.value = '';
+    if (resIdInput) resIdInput.value = '';
+    if (resAuthorInput) resAuthorInput.value = '';
+    if (resStatusInput) resStatusInput.value = 'Pending';
+    if (resLinkInput) resLinkInput.value = '';
+    openResModal();
+  });
+
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('.edit-res-btn');
+    if (btn) {
+      currentEditingRes = btn.closest('.res-card');
+      const id = btn.getAttribute('data-id');
+      const title = btn.getAttribute('data-title');
+      const author = btn.getAttribute('data-author');
+      const status = btn.getAttribute('data-status');
+      const link = btn.getAttribute('data-link');
+
+      if (resTitleInput) resTitleInput.value = title || '';
+      if (resIdInput) resIdInput.value = id || '';
+      if (resAuthorInput) resAuthorInput.value = author || '';
+      if (resStatusInput) resStatusInput.value = status || 'Pending';
+      if (resLinkInput) resLinkInput.value = link || '';
+      
+      openResModal();
+    }
+  });
+
+  [closeResBtn, cancelResBtn].forEach(btn => btn?.addEventListener('click', closeResModal));
+
+  saveResBtn?.addEventListener('click', async () => {
+    const resDbId = currentEditingRes?.getAttribute('data-res-db-id');
+
+    if (currentEditingRes) {
+      const idEl = currentEditingRes.querySelector('.res-id');
+      const titleEl = currentEditingRes.querySelector('.res-title');
+      const metaEl = currentEditingRes.querySelector('.res-meta');
+      const badgeEl = currentEditingRes.querySelector('.res-status-badge');
+
+      if (idEl) idEl.textContent = resIdInput.value;
+      if (titleEl) titleEl.textContent = resTitleInput.value;
+      if (metaEl) metaEl.textContent = `${resAuthorInput.value} • Submitted Just Now`;
+      if (badgeEl) {
+        badgeEl.textContent = resStatusInput.value;
+        badgeEl.className = `px-3 py-1 rounded-full text-[10px] font-bold uppercase res-status-badge ${
+          resStatusInput.value === 'Approved' ? 'bg-emerald-500/10 text-emerald-400' : 
+          resStatusInput.value === 'Under Review' ? 'bg-blue-500/10 text-blue-400' : 'bg-amber-500/10 text-amber-400'
+        }`;
+      }
+
+      // Persist to Supabase
+      if (resDbId) {
+        await updateResolution(resDbId, {
+          reso_number: resIdInput.value,
+          title: resTitleInput.value,
+          author: resAuthorInput.value,
+          status: resStatusInput.value as any,
+          document_link: resLinkInput.value
+        });
+      } else {
+        // New resolution
+        await createResolution({
+          reso_number: resIdInput.value,
+          title: resTitleInput.value,
+          author: resAuthorInput.value,
+          status: resStatusInput.value as any,
+          document_link: resLinkInput.value
+        });
+      }
+    }
+    
+    showToast('Resolution Saved', 'Legislative tracker updated in database.');
+    closeResModal();
+  });
+
+  // AUDIT HUB LOGIC
+  const auditConfigModal = document.getElementById('audit-config-modal');
+  const auditExtraModal = document.getElementById('extra-funds-modal');
+  const auditEventModal = document.getElementById('audit-event-modal');
+
+  const openAuditModal = (modal: HTMLElement | null, content: HTMLElement | null) => {
+    modal?.classList.remove('hidden');
+    setTimeout(() => {
+      modal?.classList.remove('opacity-0');
+      content?.classList.remove('scale-95');
+    }, 10);
+  };
+
+  const closeAuditModals = () => {
+    [auditConfigModal, auditExtraModal, auditEventModal].forEach(m => {
+      m?.classList.add('opacity-0');
+      m?.querySelector('.glass-card')?.classList.add('scale-95');
+      setTimeout(() => m?.classList.add('hidden'), 300);
+    });
+  };
+
+  document.getElementById('config-budget-btn')?.addEventListener('click', () => 
+    openAuditModal(auditConfigModal, document.getElementById('audit-config-content')));
+  
+  document.getElementById('add-extra-funds-btn')?.addEventListener('click', () => 
+    openAuditModal(auditExtraModal, document.getElementById('extra-funds-content')));
+  
+  document.getElementById('log-event-btn')?.addEventListener('click', () => 
+    openAuditModal(auditEventModal, document.getElementById('audit-event-content')));
+
+  document.querySelectorAll('.close-audit-modal').forEach(btn => btn.addEventListener('click', closeAuditModals));
+
+  // Audit State — now backed by Supabase
+  document.getElementById('save-fiscal-config')?.addEventListener('click', async () => {
+    const amount = (document.getElementById('input-fiscal-total') as HTMLInputElement).value;
+    const statEl = document.getElementById('stat-avail-budget');
+    if (amount) {
+      if (statEl) statEl.textContent = `₱ ${parseFloat(amount).toLocaleString()}`;
+      await setFiscalBudget('2025-2026', parseFloat(amount));
+    }
+    closeAuditModals();
+    showToast('Budget Configured', 'Fiscal year budget saved to database.');
+  });
+
+  document.getElementById('save-extra-fund')?.addEventListener('click', async () => {
+    const source = (document.getElementById('input-fund-source') as HTMLInputElement).value;
+    const amount = (document.getElementById('input-fund-amount') as HTMLInputElement).value;
+    const statEl = document.getElementById('stat-extra-funds');
+    if (source && amount) {
+      if (statEl) {
+        const current = parseFloat(statEl.textContent?.replace('₱ ', '').replace(',', '') || '0');
+        statEl.textContent = `₱ ${(current + parseFloat(amount)).toLocaleString()}`;
+      }
+      await addExtraIncome({ source, amount: parseFloat(amount) });
+    }
+    closeAuditModals();
+    showToast('Income Recorded', `₱${parseFloat(amount).toLocaleString()} from ${source} saved.`);
+  });
+
+  document.getElementById('save-event-log')?.addEventListener('click', async () => {
+    const name = (document.getElementById('input-evt-name') as HTMLInputElement).value;
+    const budget = (document.getElementById('input-evt-budget') as HTMLInputElement).value;
+    if (name && budget) {
+      await createAuditEvent({
+        name,
+        allocated_budget: parseFloat(budget),
+        actual_spent: 0,
+        status: 'Pending',
+        fund_source: 'Main'
+      });
+      closeAuditModals();
+      showToast('Event Logged', `${name} allocated ₱${parseFloat(budget).toLocaleString()}.`);
+    }
+  });
+
+  // HELPDESK / GRIEVANCE LOGIC
+  const helpdeskModal = document.getElementById('helpdesk-modal');
+  const helpdeskContent = document.getElementById('helpdesk-modal-content');
+  const closeHBtn = document.querySelectorAll('.close-helpdesk-modal');
+  const saveHBtn = document.getElementById('save-resolution');
+
+  const openHModal = (tktData: any) => {
+    const idEl = document.getElementById('modal-tkt-id');
+    const titleEl = document.getElementById('modal-tkt-title');
+    const descEl = document.getElementById('modal-tkt-desc');
+    const stateEl = document.getElementById('modal-tkt-state') as HTMLSelectElement;
+
+    if (idEl) idEl.textContent = `Ticket #${tktData.id}`;
+    if (titleEl) titleEl.textContent = tktData.title;
+    if (descEl) descEl.textContent = `"${tktData.desc}"`;
+    if (stateEl) stateEl.value = tktData.state;
+
+    helpdeskModal?.classList.remove('hidden');
+    setTimeout(() => {
+      helpdeskModal?.classList.remove('opacity-0');
+      helpdeskContent?.classList.remove('scale-95');
+    }, 10);
+  };
+
+  const closeHModal = () => {
+    helpdeskModal?.classList.add('opacity-0');
+    helpdeskContent?.classList.add('scale-95');
+    setTimeout(() => helpdeskModal?.classList.add('hidden'), 300);
+  };
+
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('.resolve-tkt-btn');
+    if (btn) {
+      currentEditingRow = btn.closest('.ticket-card'); // Reusing global var
+      const data = {
+        id: btn.getAttribute('data-id'),
+        title: btn.getAttribute('data-title'),
+        desc: btn.getAttribute('data-desc'),
+        state: btn.getAttribute('data-state')
+      };
+      openHModal(data);
+    }
+  });
+
+  closeHBtn.forEach(btn => btn.addEventListener('click', closeHModal));
+
+  saveHBtn?.addEventListener('click', async () => {
+    if (currentEditingRow) {
+      const stateEl = document.getElementById('modal-tkt-state') as HTMLSelectElement;
+      const cardStateEl = currentEditingRow.querySelector('.ticket-state-badge');
+      const ticketDbId = currentEditingRow.getAttribute('data-ticket-db-id');
+      
+      if (cardStateEl) {
+        cardStateEl.textContent = stateEl.value;
+        cardStateEl.className = `ticket-state-badge text-[10px] font-bold uppercase tracking-widest mb-1 ${
+          stateEl.value === 'Resolved' ? 'text-emerald-400' : stateEl.value === 'In Progress' ? 'text-blue-400' : 'text-amber-400'
+        }`;
+        currentEditingRow.setAttribute('data-state', stateEl.value);
+      }
+
+      // Persist to Supabase
+      if (ticketDbId) {
+        await updateTicket(ticketDbId, { state: stateEl.value as any });
+      }
+    }
+    
+    showToast('Grievance Resolved', 'The student concern has been officially addressed.');
+    closeHModal();
+  });
+
+  // Global Toast Helper
+  const showToast = (title: string, desc: string) => {
+    const tTitle = document.getElementById('toast-title');
+    const tDesc = document.getElementById('toast-desc');
+    if (tTitle) tTitle.textContent = title;
+    if (tDesc) tDesc.textContent = desc;
+    
+    toast?.classList.remove('hidden');
+    setTimeout(() => toast?.classList.add('hidden'), 3000);
+  };
+
+  // Filter Logic
+  const tktCards = document.querySelectorAll('.ticket-card');
+  document.querySelectorAll('#view-helpdesk button').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const filter = (e.target as HTMLElement).textContent?.trim();
+      if (!filter || filter.length > 10) return;
+
+      // Update button styles
+      (e.target as HTMLElement).parentElement?.querySelectorAll('button').forEach(b => {
+        b.classList.remove('bg-brand-orange', 'text-white');
+        b.classList.add('text-slate-400', 'hover:text-white');
+      });
+      (e.target as HTMLElement).classList.add('bg-brand-orange', 'text-white');
+      (e.target as HTMLElement).classList.remove('text-slate-400', 'hover:text-white');
+
+      tktCards.forEach(card => {
+        const status = card.getAttribute('data-status');
+        const state = card.getAttribute('data-state');
+        
+        if (filter === 'All') {
+          (card as HTMLElement).classList.remove('hidden');
+        } else if (filter === 'Urgent') {
+          status === 'Urgent' ? (card as HTMLElement).classList.remove('hidden') : (card as HTMLElement).classList.add('hidden');
+        } else if (filter === 'Resolved') {
+          state === 'Resolved' ? (card as HTMLElement).classList.remove('hidden') : (card as HTMLElement).classList.add('hidden');
+        }
+      });
+    });
+  });
+</script>

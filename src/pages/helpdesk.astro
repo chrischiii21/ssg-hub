@@ -1,0 +1,52 @@
+---
+import Layout from '../layouts/Layout.astro';
+import HelpdeskForm from '../components/HelpdeskForm.astro';
+import { ShieldCheck, Clock, CheckCircle, Info } from 'lucide-astro';
+---
+
+<Layout title="Helpdesk & Grievances">
+  <div class="pt-24 pb-20">
+    <div class="container mx-auto px-4">
+      <HelpdeskForm />
+
+      <!-- FAQ / Policy Section -->
+      <section class="mt-24 max-w-4xl mx-auto">
+        <h2 class="text-3xl font-bold mb-12 text-center">Frequently Asked <span class="text-brand-orange">Questions</span></h2>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div class="glass-card p-6">
+            <h4 class="font-bold text-white mb-3 flex items-center gap-2">
+              <ShieldCheck class="w-4 h-4 text-brand-orange" />
+              How anonymous is it?
+            </h4>
+            <p class="text-sm text-slate-500">Unless you choose to include your name, we do not log your Student ID or any identifiable information in our grievance database.</p>
+          </div>
+
+          <div class="glass-card p-6">
+            <h4 class="font-bold text-white mb-3 flex items-center gap-2">
+              <Clock class="w-4 h-4 text-blue-400" />
+              What is the response time?
+            </h4>
+            <p class="text-sm text-slate-500">Concerns are reviewed by the respective committee within 48-72 hours. Serious grievances are escalated to the Adviser immediately.</p>
+          </div>
+
+          <div class="glass-card p-6">
+            <h4 class="font-bold text-white mb-3 flex items-center gap-2">
+              <CheckCircle class="w-4 h-4 text-emerald-400" />
+              Can I track my submission?
+            </h4>
+            <p class="text-sm text-slate-500">Yes, you will receive a 6-digit Tracking ID upon submission. Save this code to check for status updates later.</p>
+          </div>
+
+          <div class="glass-card p-6">
+            <h4 class="font-bold text-white mb-3 flex items-center gap-2">
+              <Info class="w-4 h-4 text-amber-400" />
+              What matters can I report?
+            </h4>
+            <p class="text-sm text-slate-500">Academic concerns, facility issues, financial inquiries, and organization-related grievances are all welcome.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</Layout>

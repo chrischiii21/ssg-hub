@@ -1,0 +1,47 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PartnerDirectory from '../components/PartnerDirectory.astro';
+import { Globe, Handshake, Mail, MessageCircle } from 'lucide-astro';
+---
+
+<Layout title="Linkage & Partnerships">
+  <div class="pt-24 pb-20">
+    <div class="container mx-auto px-4">
+      <div class="max-w-3xl mb-16">
+        <h1 class="text-4xl md:text-6xl mb-6">Linkage & <br /><span class="text-brand-orange">Partnerships</span></h1>
+        <p class="text-slate-400 text-lg">Connecting our student body with external organizations and local businesses for growth, opportunities, and exclusive benefits.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-20">
+        <div class="glass-card p-8 bg-gradient-to-br from-blue-500/10 to-transparent">
+          <Handshake class="w-10 h-10 text-blue-400 mb-6" />
+          <h3 class="text-xl font-bold mb-3">Corporate Partners</h3>
+          <p class="text-sm text-slate-500 mb-6">Collaboration with industry leaders to provide internships and career paths for Argao graduates.</p>
+          <button class="text-sm font-bold text-white flex items-center gap-2 hover:text-brand-orange transition-colors">
+            Learn More <Globe class="w-4 h-4" />
+          </button>
+        </div>
+
+        <div class="glass-card p-8 bg-gradient-to-br from-emerald-500/10 to-transparent">
+          <MessageCircle class="w-10 h-10 text-emerald-400 mb-6" />
+          <h3 class="text-xl font-bold mb-3">Community Linkage</h3>
+          <p class="text-sm text-slate-500 mb-6">Strengthening our ties with the local government and NGO sectors for community service projects.</p>
+          <button class="text-sm font-bold text-white flex items-center gap-2 hover:text-brand-orange transition-colors">
+            Get Involved <Handshake class="w-4 h-4" />
+          </button>
+        </div>
+
+        <div class="glass-card p-8 bg-gradient-to-br from-brand-orange/10 to-transparent">
+          <Mail class="w-10 h-10 text-brand-orange mb-6" />
+          <h3 class="text-xl font-bold mb-3">Partner with Us</h3>
+          <p class="text-sm text-slate-500 mb-6">Interested in becoming an SSG Hub partner? We're always looking for meaningful collaborations.</p>
+          <button class="text-sm font-bold text-white flex items-center gap-2 hover:text-brand-orange transition-colors">
+            Contact Linkage <Mail class="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      <PartnerDirectory />
+    </div>
+  </div>
+</Layout>

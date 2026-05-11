@@ -1,0 +1,90 @@
+---
+import { ShieldCheck, Send, MessageSquare, Info } from 'lucide-astro';
+---
+
+<section class="py-20 relative overflow-hidden">
+  <!-- Decorative background elements -->
+  <div class="absolute top-1/2 left-0 -translate-y-1/2 w-96 h-96 bg-brand-orange/5 blur-[120px] rounded-full -z-10"></div>
+  <div class="absolute bottom-0 right-0 w-64 h-64 bg-blue-500/5 blur-[100px] rounded-full -z-10"></div>
+
+  <div class="container mx-auto px-4">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-orange/10 border border-brand-orange/20 text-brand-orange text-xs font-bold uppercase tracking-widest mb-6">
+          <ShieldCheck class="w-4 h-4" />
+          Secure & Anonymous
+        </div>
+        <h2 class="text-4xl md:text-5xl mb-6">Anonymous <span class="text-brand-orange">Helpdesk</span></h2>
+        <p class="text-slate-400 text-lg mb-8 leading-relaxed">
+          Submit your concerns, grievances, or suggestions directly to the SSG. Your identity remains protected unless you choose to share it. Issues are routed to the specific committee dashboard for immediate action.
+        </p>
+
+        <div class="space-y-6">
+          <div class="flex gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+              <MessageSquare class="w-6 h-6 text-brand-orange" />
+            </div>
+            <div>
+              <h4 class="font-bold text-white">Direct Routing</h4>
+              <p class="text-sm text-slate-500">Sent instantly to Finance, Linkage, or Secretariat boards.</p>
+            </div>
+          </div>
+          <div class="flex gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+              <Info class="w-6 h-6 text-blue-400" />
+            </div>
+            <div>
+              <h4 class="font-bold text-white">Trackable Status</h4>
+              <p class="text-sm text-slate-500">Receive a unique tracking ID to check the progress of your submission.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card p-8 md:p-10 border-white/20 bg-white/10">
+        <form class="space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="space-y-2">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Target Committee</label>
+              <select class="w-full bg-brand-navy/50 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-colors">
+                <option>General Grievance</option>
+                <option>Finance Committee</option>
+                <option>Linkage & External Affairs</option>
+                <option>Secretariat</option>
+                <option>Academic Affairs</option>
+              </select>
+            </div>
+            <div class="space-y-2">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Priority Level</label>
+              <select class="w-full bg-brand-navy/50 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-orange transition-colors">
+                <option>Low - Suggestion</option>
+                <option>Medium - Inquiry</option>
+                <option>High - Urgent Concern</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Subject</label>
+            <input type="text" placeholder="What's this about?" class="w-full bg-brand-navy/50 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-brand-orange transition-colors" />
+          </div>
+
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Message Content</label>
+            <textarea rows="5" placeholder="Describe your concern in detail..." class="w-full bg-brand-navy/50 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-brand-orange transition-colors"></textarea>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs text-slate-500 mb-2">
+            <input type="checkbox" id="anon" checked class="accent-brand-orange" />
+            <label for="anon">Submit anonymously (don't attach my session ID)</label>
+          </div>
+
+          <button type="submit" class="w-full py-4 bg-brand-orange text-white font-bold rounded-xl shadow-xl shadow-brand-orange/20 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2">
+            <Send class="w-5 h-5" />
+            Submit Concern
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>

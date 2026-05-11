@@ -1,0 +1,63 @@
+---
+import Layout from '../layouts/Layout.astro';
+import TransparencyLedger from '../components/TransparencyLedger.astro';
+import { Search, Filter, Calendar } from 'lucide-astro';
+---
+
+<Layout title="Transparency Ledger">
+  <div class="pt-24 pb-20">
+    <div class="container mx-auto px-4">
+      <TransparencyLedger />
+      
+      <!-- Detailed Transaction History -->
+      <section class="mt-12">
+        <div class="glass-card p-8">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
+            <h3 class="text-2xl font-bold">Transaction History</h3>
+            <div class="flex items-center gap-4">
+              <div class="relative">
+                <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                <input type="text" placeholder="Search expenses..." class="bg-brand-navy border border-white/10 rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-brand-orange transition-all" />
+              </div>
+              <button class="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-sm font-semibold hover:bg-white/10">
+                <Filter class="w-4 h-4" /> Filter
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class="text-slate-500 border-b border-white/5">
+                  <th class="pb-4 font-bold uppercase tracking-widest text-[10px]">Date</th>
+                  <th class="pb-4 font-bold uppercase tracking-widest text-[10px]">Description</th>
+                  <th class="pb-4 font-bold uppercase tracking-widest text-[10px]">Category</th>
+                  <th class="pb-4 font-bold uppercase tracking-widest text-[10px]">Voucher No.</th>
+                  <th class="pb-4 font-bold uppercase tracking-widest text-[10px] text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody class="text-slate-300">
+                {[
+                  { date: "May 10, 2026", desc: "Printing of Cultural Fest Posters", cat: "Office Supplies", v: "V-2026-042", amt: "₱ 4,500.00" },
+                  { date: "May 08, 2026", desc: "Catering for Leadership Workshop", cat: "Events", v: "V-2026-041", amt: "₱ 12,300.00" },
+                  { date: "May 05, 2026", desc: "Sound System Rental - Outreach", cat: "Logistics", v: "V-2026-040", amt: "₱ 8,000.00" },
+                  { date: "May 02, 2026", desc: "Purchase of Office Stationery", cat: "Office Supplies", v: "V-2026-039", amt: "₱ 2,150.00" }
+                ].map(item => (
+                  <tr class="border-b border-white/5 hover:bg-white/5 transition-colors">
+                    <td class="py-4">{item.date}</td>
+                    <td class="py-4 font-semibold text-white">{item.desc}</td>
+                    <td class="py-4">
+                      <span class="px-2 py-1 rounded bg-white/5 text-[10px] font-bold uppercase">{item.cat}</span>
+                    </td>
+                    <td class="py-4 text-slate-500 font-mono text-xs">{item.v}</td>
+                    <td class="py-4 text-right font-bold text-white">{item.amt}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</Layout>

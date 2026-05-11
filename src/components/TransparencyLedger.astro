@@ -1,0 +1,119 @@
+---
+import { TrendingUp, Wallet, Receipt, FileText, Download } from 'lucide-astro';
+
+const ledgerSummary = [
+  { label: "Total Budget", amount: "₱ 250,000.00", icon: Wallet, color: "text-emerald-400" },
+  { label: "Total Expenses", amount: "₱ 84,250.00", icon: Receipt, color: "text-rose-400" },
+  { label: "Remaining Balance", amount: "₱ 165,750.00", icon: TrendingUp, color: "text-blue-400" }
+];
+
+const recentDocs = [
+  { title: "Graduation Fee Breakdown 2026", type: "PDF", size: "1.2 MB", date: "May 5, 2026" },
+  { title: "Resolution No. 04 - Budget Allocation", type: "PDF", size: "850 KB", date: "Apr 28, 2026" },
+  { title: "Monthly Financial Report - April", type: "PDF", size: "2.1 MB", date: "May 1, 2026" }
+];
+---
+
+<section class="py-20">
+  <div class="container mx-auto px-4">
+    <div class="max-w-4xl mx-auto text-center mb-16">
+      <h2 class="text-3xl md:text-5xl mb-6 tracking-tight">Financial & Public <span class="text-brand-orange">Transparency</span></h2>
+      <p class="text-slate-400 text-lg">Real-time breakdown of SSG budget and expenditures. Your fees, your voice, your clarity.</p>
+    </div>
+
+    <!-- Live Ledger -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+      {ledgerSummary.map(item => (
+        <div class="glass-card p-8 text-center relative overflow-hidden group">
+          <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+            <item.icon class="w-20 h-20" />
+          </div>
+          <p class="text-slate-400 text-sm font-medium mb-2">{item.label}</p>
+          <div class={`text-3xl font-display font-bold ${item.color}`}>{item.amount}</div>
+          <div class="mt-4 flex items-center justify-center gap-2 text-[10px] text-slate-500 uppercase tracking-widest">
+            <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div> Live Syncing
+          </div>
+        </div>
+      ))}
+    </div>
+
+    <!-- Expense Visualization Mockup -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div class="glass-card p-8">
+        <h3 class="text-xl mb-6 flex items-center gap-2">
+          <TrendingUp class="w-5 h-5 text-brand-orange" />
+          Budget Allocation
+        </h3>
+        <div class="space-y-6">
+          <div>
+            <div class="flex justify-between text-sm mb-2">
+              <span class="text-slate-300">Student Activities</span>
+              <span class="text-white">45%</span>
+            </div>
+            <div class="w-full h-2 bg-white/5 rounded-full overflow-hidden">
+              <div class="h-full bg-brand-orange w-[45%]"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-sm mb-2">
+              <span class="text-slate-300">Office Supplies & Admin</span>
+              <span class="text-white">20%</span>
+            </div>
+            <div class="w-full h-2 bg-white/5 rounded-full overflow-hidden">
+              <div class="h-full bg-blue-500 w-[20%]"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-sm mb-2">
+              <span class="text-slate-300">Community Outreach</span>
+              <span class="text-white">25%</span>
+            </div>
+            <div class="w-full h-2 bg-white/5 rounded-full overflow-hidden">
+              <div class="h-full bg-emerald-500 w-[25%]"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-sm mb-2">
+              <span class="text-slate-300">Contingency Fund</span>
+              <span class="text-white">10%</span>
+            </div>
+            <div class="w-full h-2 bg-white/5 rounded-full overflow-hidden">
+              <div class="h-full bg-slate-500 w-[10%]"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card p-8">
+        <div class="flex items-center justify-between mb-8">
+          <h3 class="text-xl flex items-center gap-2">
+            <FileText class="w-5 h-5 text-brand-orange" />
+            Digital Bulletin
+          </h3>
+          <span class="text-xs text-brand-orange font-bold uppercase tracking-widest">Supabase Secured</span>
+        </div>
+        <div class="space-y-4">
+          {recentDocs.map(doc => (
+            <div class="flex items-center justify-between p-4 bg-white/5 rounded-xl hover:bg-white/10 transition-colors group cursor-pointer border border-transparent hover:border-white/10">
+              <div class="flex items-center gap-4">
+                <div class="w-10 h-10 bg-rose-500/20 rounded-lg flex items-center justify-center text-rose-500">
+                  <FileText class="w-5 h-5" />
+                </div>
+                <div>
+                  <div class="text-sm font-semibold text-white">{doc.title}</div>
+                  <div class="text-xs text-slate-500">{doc.date} • {doc.size}</div>
+                </div>
+              </div>
+              <button class="p-2 text-slate-400 hover:text-white transition-colors">
+                <Download class="w-5 h-5" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <button class="w-full mt-6 py-3 text-sm font-semibold text-slate-400 hover:text-white border border-dashed border-white/10 rounded-xl hover:border-white/30 transition-all">
+          View All Archives
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
